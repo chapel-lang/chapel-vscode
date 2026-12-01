@@ -54,6 +54,7 @@ connection.onInitialize(async () => {
     capabilities: {
       textDocumentSync: TextDocumentSyncKind.Full,
       hoverProvider: true,
+      executeCommandProvider: { commands: [`${tool}/fakeCommand`] },
     },
   };
 });
