@@ -180,6 +180,19 @@ describe("language clients", () => {
       assert.strictEqual(liveRecords("chpl-language-server").length, 1);
     });
 
+    it("waits for a slow language server shutdown before reconfiguring", async () => {
+      setProcessEnv("FAKE_LSP_MODE", "slow-shutdown");
+      setProcessEnv("FAKE_LSP_DELAY_MS", "3000");
+      const before = await startFakeServers(api);
+      setProcessEnv("FAKE_LSP_MODE", "normal");
+
+      await api.cls.resetConfig(api.cls.config);
+
+      const after = await waitForServers(api, [before["chpl-language-server"].pid]);
+      assert.strictEqual(after.chplcheck.pid, before.chplcheck.pid);
+      assert.ok(!isAlive(before["chpl-language-server"].pid), "old server is still alive");
+    });
+
     for (const tool of FAKE_TOOLS) {
       it(`${tool}.restart starts a new ${tool} server`, async () => {
         const before = await startFakeServers(api);

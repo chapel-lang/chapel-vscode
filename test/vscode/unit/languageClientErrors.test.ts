@@ -84,6 +84,29 @@ describe("language client errors", () => {
     }
   });
 
+  it("reports a shutdown failure instead of leaving the client stopped", async () => {
+    const before = await startFakeServers(api);
+    const client = api.cls.client;
+    assert.ok(client);
+    const dispose = client.dispose.bind(client);
+    client.dispose = async (timeout?: number) => {
+      await dispose(timeout);
+      throw new Error("fake shutdown failure");
+    };
+
+    try {
+      await assert.rejects(api.cls.resetConfig(api.cls.config), /fake shutdown failure/);
+      assert.strictEqual(stateName(api.cls), "ERRORED");
+      assert.ok(isStatusBarVisible(api.cls), "status bar is hidden");
+    } finally {
+      client.dispose = dispose;
+    }
+
+    await vscode.commands.executeCommand("chpl-language-server.restart");
+    await waitForServers(api, [before["chpl-language-server"].pid]);
+    assert.ok(!isStatusBarVisible(api.cls), "status bar is shown after restart");
+  });
+
   it.skip("keeps a server running after a failed request (#151)", async () => {
     const servers = await startFakeServers(api, { baseEnv: { "FAKE_LSP_MODE": "fail-hover" } });
     const doc = await openHello();

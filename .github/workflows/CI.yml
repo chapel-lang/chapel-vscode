@@ -115,3 +115,14 @@ jobs:
         chpl-language-server --version
     - name: Test
       run: xvfb-run -a npm run test:integration
+    - name: Show language server lifecycle errors
+      if: failure()
+      run: |
+        log_dir=.vscode-test/user-data/logs
+        if [ -d "$log_dir" ]; then
+          find "$log_dir" -type f -path '*/chpl-hpe.chapel-vscode/chapel.log' \
+            -exec grep -H -E '\[error\] (Failed to (reconfigure|restart|start|stop)|[^:]+: (Failed to stop server|Server closed|Connection to server got closed))' {} + \
+            || echo "No language server lifecycle errors found."
+        else
+          echo "No VS Code logs found."
+        fi

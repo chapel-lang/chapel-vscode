@@ -35,6 +35,9 @@ import { showChplHomeMissingError } from "./messages";
 import { meetsMinVersion, parseToolVersion } from "./util/version";
 import * as path from "path";
 
+// Resolver diagnostics can delay shutdown beyond the language client's default of two seconds.
+const SERVER_SHUTDOWN_TIMEOUT_MS = 30000;
+
 function getToolVersion(logger: vscode.LogOutputChannel, toolPath: string, env: NodeJS.ProcessEnv): string | undefined {
   try {
     const output = execFileSync(toolPath, ["--version"], {
@@ -393,7 +396,13 @@ export abstract class ChapelLanguageClient {
   private async stopNow(): Promise<void> {
     if (this.client && this.state === LanguageClientState.RUNNING) {
       this.client.errorHandler = () => { };
-      await this.client.dispose();
+      try {
+        await this.client.dispose(SERVER_SHUTDOWN_TIMEOUT_MS);
+      } catch (error) {
+        this.logger.error(`${this.name}: Failed to stop server: ${error}`);
+        this.setErrorState();
+        throw error;
+      }
       this.client = undefined;
     }
   }
