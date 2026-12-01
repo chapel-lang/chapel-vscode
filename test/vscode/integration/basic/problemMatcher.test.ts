@@ -4,7 +4,7 @@ import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
 import { getExtension } from "../../helpers/api";
-import { skipWithoutChapel } from "../../helpers/chapel";
+import { requireChapel } from "../../helpers/chapel";
 
 interface ProblemPattern {
   regexp: string;
@@ -53,7 +53,7 @@ describe("chpl-compiler problem matcher", () => {
   }
 
   before(function () {
-    skipWithoutChapel(this);
+    requireChapel();
     dir = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), "chapel-problems-"));
   });
 

@@ -5,7 +5,7 @@ import * as vscode from "vscode";
 import { activateExtension } from "../../helpers/api";
 import {
   chplHome,
-  skipWithoutChapel,
+  requireChapel,
   workspaceUri,
 } from "../../helpers/chapel";
 import { waitForTaskEnd } from "../../helpers/fakeBuildTools";
@@ -27,7 +27,7 @@ describe("mason commands", () => {
   }
 
   before(async function () {
-    skipWithoutChapel(this);
+    requireChapel();
     await activateExtension();
     folder = workspaceUri().fsPath;
     // Tasks read CHPL_HOME from the extension host's environment; setting chapel.CHPL_HOME

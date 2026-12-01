@@ -4,7 +4,7 @@ import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
 import { getExtension } from "../../helpers/api";
-import { skipWithoutChapel } from "../../helpers/chapel";
+import { requireChapel } from "../../helpers/chapel";
 
 interface Snippet {
   body: string | string[];
@@ -84,7 +84,7 @@ describe("snippets parse with chpl", () => {
   const results = new Map<string, { source: string; errors: string | undefined }>();
 
   before(async function () {
-    skipWithoutChapel(this);
+    requireChapel();
     dir = fs.mkdtempSync(path.join(os.tmpdir(), "chapel-snippets-"));
     const pending = Object.keys(snippets);
     const worker = async () => {

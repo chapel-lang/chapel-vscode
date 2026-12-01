@@ -2,7 +2,7 @@ import * as assert from "assert";
 import * as fs from "fs";
 import * as vscode from "vscode";
 import { activateExtension } from "../../helpers/api";
-import { skipWithoutChapel, workspaceUri } from "../../helpers/chapel";
+import { requireChapel, workspaceUri } from "../../helpers/chapel";
 import { runTask } from "../../helpers/fakeBuildTools";
 
 // Below the mocha timeout, so a slow compile fails with a clear message
@@ -22,7 +22,7 @@ describe("build and run with chpl", () => {
   }
 
   before(async function () {
-    skipWithoutChapel(this);
+    requireChapel();
     await activateExtension();
     source = workspaceUri("Program.chpl").fsPath;
     exe = workspaceUri("Program").fsPath;
