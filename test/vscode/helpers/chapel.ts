@@ -120,7 +120,9 @@ export function waitForRunning(
   return waitFor(() => client.state === ClientState.RUNNING, {
     timeout,
     interval: 250,
-    message: `${client.name} to be running (state ${client.state})`,
+    message: `${client.name} to be running`,
+  }).catch((error: unknown) => {
+    throw new Error(`${error} (state ${client.state})`, { cause: error });
   });
 }
 
@@ -134,9 +136,11 @@ export function waitForRestart(
     {
       timeout,
       interval: 250,
-      message: `${client.name} to restart (state ${client.state})`,
+      message: `${client.name} to restart`,
     }
-  );
+  ).catch((error: unknown) => {
+    throw new Error(`${error} (state ${client.state})`, { cause: error });
+  });
 }
 
 export async function startServers(
@@ -174,7 +178,12 @@ async function reconfigure(
           : c.state === ClientState.DISABLED
       ),
     { timeout: SERVER_TIMEOUT, interval: 250, message: "servers to restart" }
-  );
+  ).catch((error: unknown) => {
+    const states = clients.map((c, i) =>
+      `${c.name}: state ${c.state}, client ${c.client === previous[i] ? "unchanged" : "changed"}`
+    );
+    throw new Error(`${error} (${states.join("; ")})`, { cause: error });
+  });
 }
 
 export function setSettingAndRestart(

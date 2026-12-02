@@ -21,6 +21,7 @@ import {
   openHello,
   pidsOf,
   resetLanguageClients,
+  setProcessEnv,
   startFakeServers,
   stateName,
   waitForServers,
@@ -161,6 +162,35 @@ describe("language clients", () => {
       await setSetting("chplcheck.args", ["--second"]);
       await setSetting("chplcheck.args", ["--third"]);
       await assertRestartedOnce(before, "--third");
+    });
+
+    it("serializes reconfiguration while the language server is starting", async () => {
+      const before = await startFakeServers(api);
+      setProcessEnv("FAKE_LSP_MODE", "slow-init");
+      setProcessEnv("FAKE_LSP_DELAY_MS", "1000");
+
+      const first = api.cls.resetConfig(api.cls.config);
+      await waitFor(() => stateName(api.cls) === "STARTING", {
+        message: "language server to start",
+      });
+      const second = api.cls.resetConfig(api.cls.config);
+      await Promise.all([first, second]);
+
+      await waitForServers(api, [before["chpl-language-server"].pid]);
+      assert.strictEqual(liveRecords("chpl-language-server").length, 1);
+    });
+
+    it("waits for a slow language server shutdown before reconfiguring", async () => {
+      setProcessEnv("FAKE_LSP_MODE", "slow-shutdown");
+      setProcessEnv("FAKE_LSP_DELAY_MS", "3000");
+      const before = await startFakeServers(api);
+      setProcessEnv("FAKE_LSP_MODE", "normal");
+
+      await api.cls.resetConfig(api.cls.config);
+
+      const after = await waitForServers(api, [before["chpl-language-server"].pid]);
+      assert.strictEqual(after.chplcheck.pid, before.chplcheck.pid);
+      assert.ok(!isAlive(before["chpl-language-server"].pid), "old server is still alive");
     });
 
     for (const tool of FAKE_TOOLS) {

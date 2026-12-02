@@ -113,7 +113,7 @@ export function activate(context: vscode.ExtensionContext): ChapelExtensionApi {
   context.subscriptions.push(
     vscode.commands.registerCommand("chplcheck.restart", async () => {
       logger.info("restarting chplcheck server");
-      chplcheckClient.restart();
+      await chplcheckClient.restart();
     })
   );
   context.subscriptions.push(
@@ -121,7 +121,7 @@ export function activate(context: vscode.ExtensionContext): ChapelExtensionApi {
       "chpl-language-server.restart",
       async () => {
         logger.info("restarting chpl-language-server server");
-        clsClient.restart();
+        await clsClient.restart();
       }
     )
   );
@@ -138,10 +138,14 @@ export function activate(context: vscode.ExtensionContext): ChapelExtensionApi {
         configRestartTimeout = setTimeout(async () => {
           configRestartTimeout = undefined;
           logger.debug("Restarting servers due to configuration change");
-          Promise.all([
-            chplcheckClient.resetConfig(getChplCheckConfig()),
-            clsClient.resetConfig(getCLSConfig()),
-          ]);
+          try {
+            await Promise.all([
+              chplcheckClient.resetConfig(getChplCheckConfig()),
+              clsClient.resetConfig(getCLSConfig()),
+            ]);
+          } catch (error) {
+            logger.error(`Failed to reconfigure language servers: ${error}`);
+          }
         }, RESTART_DEBOUNCE_MS);
       }
     })
@@ -159,8 +163,12 @@ export function activate(context: vscode.ExtensionContext): ChapelExtensionApi {
     restartTimeout = setTimeout(async () => {
       restartTimeout = undefined;
       logger.debug("Restarting language server due to .cls-commands.json change");
-      await clsClient.stop();
-      await clsClient.start();
+      try {
+        await clsClient.stop();
+        await clsClient.start();
+      } catch (error) {
+        logger.error(`Failed to restart language server: ${error}`);
+      }
     }, RESTART_DEBOUNCE_MS);
   });
 
@@ -176,15 +184,23 @@ export function activate(context: vscode.ExtensionContext): ChapelExtensionApi {
     restartTimeout = setTimeout(async () => {
       restartTimeout = undefined;
       logger.debug("Restarting language server due to Mason.toml or Mason.lock change");
-      await clsClient.stop();
-      await clsClient.start();
+      try {
+        await clsClient.stop();
+        await clsClient.start();
+      } catch (error) {
+        logger.error(`Failed to restart language server: ${error}`);
+      }
     }, RESTART_DEBOUNCE_MS);
   });
 
   // Start the language server once the user opens the first text document
   context.subscriptions.push(
     vscode.workspace.onDidOpenTextDocument(async () => {
-      Promise.all([chplcheckClient.start(), clsClient.start()]);
+      try {
+        await Promise.all([chplcheckClient.start(), clsClient.start()]);
+      } catch (error) {
+        logger.error(`Failed to start language servers: ${error}`);
+      }
     })
   );
 

@@ -35,6 +35,9 @@ import { showChplHomeMissingError } from "./messages";
 import { meetsMinVersion, parseToolVersion } from "./util/version";
 import * as path from "path";
 
+// Resolver diagnostics can delay shutdown beyond the language client's default of two seconds.
+const SERVER_SHUTDOWN_TIMEOUT_MS = 30000;
+
 function getToolVersion(logger: vscode.LogOutputChannel, toolPath: string, env: NodeJS.ProcessEnv): string | undefined {
   try {
     const output = execFileSync(toolPath, ["--version"], {
@@ -94,6 +97,7 @@ export abstract class ChapelLanguageClient {
   client: ErrorHandlingClient | undefined;
   logger: vscode.LogOutputChannel;
   statusBarItem: vscode.StatusBarItem;
+  private lifecycle: Promise<void> = Promise.resolve();
 
   constructor(
     config: ToolConfig,
@@ -130,15 +134,24 @@ export abstract class ChapelLanguageClient {
   get config(): ToolConfig {
     return this.config_;
   }
-  async resetConfig(config: ToolConfig) {
-    await this.stop();
-    this.config_ = config;
-    this.state = this.config_.enable
-      ? LanguageClientState.STOPPED
-      : LanguageClientState.DISABLED;
-    this.statusBarItem.hide();
-    this.tool_path = this.getToolPath();
-    await this.start();
+
+  private serialize(operation: () => Promise<void>): Promise<void> {
+    const result = this.lifecycle.then(operation);
+    this.lifecycle = result.then(() => undefined, () => undefined);
+    return result;
+  }
+
+  resetConfig(config: ToolConfig): Promise<void> {
+    return this.serialize(async () => {
+      await this.stopNow();
+      this.config_ = config;
+      this.state = this.config_.enable
+        ? LanguageClientState.STOPPED
+        : LanguageClientState.DISABLED;
+      this.statusBarItem.hide();
+      this.tool_path = this.getToolPath();
+      await this.startNow();
+    });
   }
 
   setErrorState() {
@@ -223,6 +236,10 @@ export abstract class ChapelLanguageClient {
   }
 
   start(): Promise<void> {
+    return this.serialize(() => this.startNow());
+  }
+
+  private startNow(): Promise<void> {
     if (this.state !== LanguageClientState.STOPPED) {
       return Promise.resolve();
     }
@@ -294,7 +311,9 @@ export abstract class ChapelLanguageClient {
         }
       }
 
-      this.stop().finally(() => {
+      this.stop().catch((error) => {
+        this.logger.error(`Failed to stop ${this.name}: ${error}`);
+      }).then(() => {
         this.setErrorState();
 
         vscode.window
@@ -306,7 +325,9 @@ export abstract class ChapelLanguageClient {
           )
           .then((value) => {
             if (value === "Restart") {
-              this.restart();
+              this.restart().catch((error) => {
+                this.logger.error(`Failed to restart ${this.name}: ${error}`);
+              });
             } else if (value === "Show Log") {
               this.logger.show();
             }
@@ -369,25 +390,28 @@ export abstract class ChapelLanguageClient {
   }
 
   stop(): Promise<void> {
-    return new Promise((resolve, reject) => {
-      if (this.client && this.state === LanguageClientState.RUNNING) {
-        this.client.errorHandler = () => { };
-        this.client.stop().catch(reject);
-        this.client.dispose();
-        this.client = undefined;
+    return this.serialize(() => this.stopNow());
+  }
+
+  private async stopNow(): Promise<void> {
+    if (this.client && this.state === LanguageClientState.RUNNING) {
+      this.client.errorHandler = () => { };
+      try {
+        await this.client.dispose(SERVER_SHUTDOWN_TIMEOUT_MS);
+      } catch (error) {
+        this.logger.error(`${this.name}: Failed to stop server: ${error}`);
+        this.setErrorState();
+        throw error;
       }
-      resolve();
-    });
+      this.client = undefined;
+    }
   }
 
   restart(): Promise<void> {
-    return new Promise((resolve, reject) => {
-      this.stop()
-        .then(() => {
-          this.clearError();
-          this.start().then(resolve).catch(reject);
-        })
-        .catch(reject);
+    return this.serialize(async () => {
+      await this.stopNow();
+      this.clearError();
+      await this.startNow();
     });
   }
 }

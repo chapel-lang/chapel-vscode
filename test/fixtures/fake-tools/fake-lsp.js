@@ -54,9 +54,16 @@ connection.onInitialize(async () => {
     capabilities: {
       textDocumentSync: TextDocumentSyncKind.Full,
       hoverProvider: true,
+      executeCommandProvider: { commands: [`${tool}/fakeCommand`] },
     },
   };
 });
+
+if (mode === "slow-shutdown") {
+  connection.onShutdown(() => new Promise((resolve) => {
+    setTimeout(resolve, Number(process.env.FAKE_LSP_DELAY_MS || "3000"));
+  }));
+}
 
 function publishFakeDiagnostic(uri) {
   connection.sendDiagnostics({
