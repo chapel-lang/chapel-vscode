@@ -110,7 +110,12 @@ jobs:
         chpl-language-server --version
     - &integration-test
       name: Test
-      run: xvfb-run -a npm run test:integration
+      run: |
+        if [ "$RUNNER_OS" = "macOS" ]; then
+          npm run test:integration
+        else
+          xvfb-run -a npm run test:integration
+        fi
     - &show-language-server-lifecycle-errors
       name: Show language server lifecycle errors
       if: failure()
