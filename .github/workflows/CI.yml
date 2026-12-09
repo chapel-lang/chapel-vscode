@@ -13,12 +13,14 @@ jobs:
       matrix:
         node-version: [24, 26, lts/*, latest]
     steps:
-    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+    - &checkout
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
     - name: Install Node.js
       uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
       with:
         node-version: ${{ matrix.node-version }}
-    - name: NPM install
+    - &npm-install
+      name: NPM install
       run: |
         npm ci
         npm list -a
@@ -57,13 +59,13 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest]
     steps:
-    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-    - name: Install Node.js
+    - *checkout
+    - &setup-node-lts
+      name: Install Node.js
       uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
       with:
         node-version: lts/*
-    - name: NPM install
-      run: npm ci
+    - *npm-install
     - name: Test wrappers
       run: npm run test:wrappers
 
@@ -75,13 +77,9 @@ jobs:
         # unit-min-engine runs against the minimum VS Code version in package.json
         label: [unit, unit-min-engine, unit-startup, unit-no-folder, unit-mason, unit-tasks]
     steps:
-    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-    - name: Install Node.js
-      uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-      with:
-        node-version: lts/*
-    - name: NPM install
-      run: npm ci
+    - *checkout
+    - *setup-node-lts
+    - *npm-install
     - name: Cache VS Code downloads
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
@@ -100,22 +98,26 @@ jobs:
       matrix:
         chapel: ["2.8.0", latest, nightly]
     steps:
-    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-    - name: Install Node.js
-      uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-      with:
-        node-version: lts/*
+    - *checkout
+    - *setup-node-lts
     - name: Install Electron dependencies
       run: test/scripts/install-electron-deps.sh
-    - name: NPM install
-      run: npm ci
-    - name: Show Chapel tools
+    - *npm-install
+    - &show-chapel-tools
+      name: Show Chapel tools
       run: |
         for tool in chpl chplcheck chpl-language-server mason; do command -v "$tool"; done
         chpl-language-server --version
-    - name: Test
-      run: xvfb-run -a npm run test:integration
-    - name: Show language server lifecycle errors
+    - &integration-test
+      name: Test
+      run: |
+        if [ "$RUNNER_OS" = "macOS" ]; then
+          npm run test:integration
+        else
+          xvfb-run -a npm run test:integration
+        fi
+    - &show-language-server-lifecycle-errors
+      name: Show language server lifecycle errors
       if: failure()
       run: |
         log_dir=.vscode-test/user-data/logs
@@ -126,3 +128,19 @@ jobs:
         else
           echo "No VS Code logs found."
         fi
+
+  integration-setup-chpl:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.runner }}
+    steps:
+    - *checkout
+    - *setup-node-lts
+    - name: Install Chapel
+      uses: jabraham17/setup-chpl@69a0decf6d0f52950b007e1a6f1329628a28b8a6 # v2.0
+    - *npm-install
+    - *show-chapel-tools
+    - *integration-test
+    - *show-language-server-lifecycle-errors
