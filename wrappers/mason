@@ -16,6 +16,10 @@ if [ -n "$CHPL_HOME" ]; then
       exit 1
     fi
     mason="$CHPL_HOME/bin/$chpl_bin_subdir/mason"
+    chpl_prefix="${CHPL_HOME%/share/chapel/*}"
+    if [ ! -x "$mason" ] && [ "$chpl_prefix" != "$CHPL_HOME" ]; then
+      mason="$chpl_prefix/bin/mason"
+    fi
   fi
 else
   mason="$(command -v mason)"
