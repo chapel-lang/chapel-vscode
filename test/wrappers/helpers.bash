@@ -207,6 +207,28 @@ check_chpl_home_passed_through() {
   assert_equal "$(recorded "home-$TOOL" env)" "set:$FAKE_CHPL_HOME"
 }
 
+check_uses_prefix_install() {
+  local prefix="$BATS_TEST_TMPDIR/prefix"
+  make_fake_chpl_home "$prefix/share/chapel/2.11"
+  rm -r "$prefix/share/chapel/2.11/bin"
+  make_fake_tool "$prefix/bin/$TOOL" "prefix-$TOOL"
+  export CHPL_HOME="$prefix/share/chapel/2.11"
+  run_wrapper "$TOOL" --version
+  assert_success
+  assert_tool_ran "prefix-$TOOL"
+  refute_tool_ran "path-$TOOL"
+}
+
+check_prefix_bin_needs_share_chapel() {
+  rm "$FAKE_CHPL_HOME/bin/test-platform/$TOOL" "$FAKE_PATH_DIR/$TOOL"
+  make_fake_tool "$BATS_TEST_TMPDIR/bin/$TOOL" "prefix-$TOOL"
+  export CHPL_HOME="$FAKE_CHPL_HOME"
+  run_wrapper "$TOOL" --version
+  assert_failure
+  assert_stderr "$MISSING_TOOL_MESSAGE"
+  refute_tool_ran "prefix-$TOOL"
+}
+
 check_find_python_failure_falls_back_to_path() {
   export CHPL_HOME="$FAKE_CHPL_HOME"
   export FAKE_FIND_PYTHON_STATUS=1

@@ -49,6 +49,14 @@ setup() {
   check_chpl_home_passed_through
 }
 
+@test "mason: uses <prefix>/bin/mason for a prefix install's CHPL_HOME" {
+  check_uses_prefix_install
+}
+
+@test "mason: only uses <prefix>/bin when CHPL_HOME is <prefix>/share/chapel/<version>" {
+  check_prefix_bin_needs_share_chapel
+}
+
 @test "mason: falls back to PATH when CHPL_HOME is set but find-python.sh fails" {
   skip "wrapper does not fall back to PATH when find-python.sh fails (#144)"
   check_find_python_failure_falls_back_to_path

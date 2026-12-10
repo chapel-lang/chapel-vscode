@@ -16,6 +16,10 @@ if [ -n "$CHPL_HOME" ]; then
       exit 1
     fi
     chpl_compiler="$CHPL_HOME/bin/$chpl_bin_subdir/chpl"
+    chpl_prefix="${CHPL_HOME%/share/chapel/*}"
+    if [ ! -x "$chpl_compiler" ] && [ "$chpl_prefix" != "$CHPL_HOME" ]; then
+      chpl_compiler="$chpl_prefix/bin/chpl"
+    fi
   fi
 else
   chpl_compiler="$(command -v chpl)"
