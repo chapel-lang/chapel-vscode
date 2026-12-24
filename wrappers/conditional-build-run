@@ -7,7 +7,8 @@
 # then <build-command> is executed (the build step) followed by <run-command>.
 # If <source-files> does not exist, the build is always run.
 # If <executable> does not exist, the build is always run.
-# no matter what, <run-command> is executed after the build step (if needed).
+# <run-command> is executed after the build step (if needed) only when
+# the build succeeds.
 
 if [ $# -ne 4 ]; then
   echo "Usage: conditional-build-run <source-files> <executable> <build-command> <run-command>" >&2
@@ -38,5 +39,9 @@ fi
 
 if [ "$needs_build" -eq 1 ]; then
   eval "$build_command"
+  build_status=$?
+  if [ "$build_status" -ne 0 ]; then
+    exit "$build_status"
+  fi
 fi
 exec $run_command
