@@ -60,7 +60,7 @@ describe("build and run with chpl", () => {
     assert.ok(fs.existsSync(marker), "the program did not run");
   });
 
-  it.skip("fails without running the old executable when compilation fails (#130)", async () => {
+  it("fails without running the old executable when compilation fails (#130)", async () => {
     assert.ok(fs.existsSync(exe), "needs the executable from the previous tests");
     fs.writeFileSync(source, "writeln(undefinedThing);\n");
     const past = new Date(Date.now() - 60000);

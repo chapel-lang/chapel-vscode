@@ -135,13 +135,20 @@ assert_log() {
 }
 
 @test "conditional-build-run: failed build exits non-zero and does not run the old executable" {
-  skip "runs the old binary when compilation fails (#130)"
   touch -t "$NEW" "$WORK/main.chpl"
   make_exe "$WORK/main" old
   touch -t "$OLD" "$WORK/main"
   export FAKE_BUILD_STATUS=1
   run_cbr "$WORK/main.chpl" "$WORK/main"
-  assert_failure
+  assert_failure 1
+  assert_log "build"
+}
+
+@test "conditional-build-run: failed build propagates its exit status" {
+  touch -t "$NEW" "$WORK/main.chpl"
+  export FAKE_BUILD_STATUS=42
+  run_cbr "$WORK/main.chpl" "$WORK/main"
+  assert_failure 42
   assert_log "build"
 }
 

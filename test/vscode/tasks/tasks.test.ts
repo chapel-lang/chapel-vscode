@@ -113,7 +113,7 @@ describe("chpl tasks", function () {
       assert.strictEqual(readBuildRecords("run").length, 1);
     });
 
-    it.skip("fails without running the old executable when compilation fails (#130)", async () => {
+    it("fails without running the old executable when compilation fails (#130)", async () => {
       const task = await buildRunTask("stale.chpl");
       fs.writeFileSync(ws("stale.chpl"), SOURCE);
       assert.strictEqual(await runTask(task), 0);
